@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>(function(){var t="dark";try{var s=window.localStorage.getItem("casuconsulto-theme");if(s==="light"||s==="dark")t=s;}catch(e){}document.documentElement.setAttribute("data-theme",t);})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>markus — a mirror of oz</title>
+<link rel="stylesheet" href="/assets/shared/css/living-background.css">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body data-mode="green">
+<canvas id="glyphField" aria-hidden="true"></canvas>
+<div class="pulse" aria-hidden="true"></div>
+<div id="matrixLayer" aria-hidden="true"></div>
+<div id="pockets" aria-hidden="true"></div>
+<div id="scanSweep" aria-hidden="true"></div>
+<canvas id="vhsStatic" aria-hidden="true"></canvas>
+<div class="edge-noise" aria-hidden="true"></div>
+<div class="tracking" aria-hidden="true"></div>
+<div class="scanlines" aria-hidden="true"></div>
+<div id="fx" aria-hidden="true"></div>
+<main>
+  <div class="toprow"><button id="bgToggle" type="button" aria-pressed="true">Living background · on</button> <button id="themeToggle" type="button" aria-pressed="false" aria-label="Theme: dark is the default; switch to the light paper variant">◐ paper</button></div>
+  <h1>markus — a mirror of oz</h1>
+  <div class="head-shrapnel" aria-hidden="true">Æ &amp; { } 0 1 # % Ø ß £ @ — 0101 —</div>
+  <p class="sub">this is a generative mirror of oz, built from his self-assessment dossier: the claims he makes about himself, checked against the writing and lyrics he actually produced. it speaks in his voice and reasons through his invariants — synthetic fairness, traction requires friction, truth as low-entropy, forgiveness vs reconciliation with a hard perimeter.</p>
+  <p class="sub">talk to it. run the probes. see how well it mirrors him. it's a testbed, not a person — the point is to find where the mirror holds and where it caricatures.</p>
+
+  <nav class="tabs" role="tablist" aria-label="mirror sections">
+    <a class="tab-btn" role="tab" data-tab="chat" aria-selected="false" href="/">mirror chat</a>
+    <a class="tab-btn" role="tab" data-tab="probes" aria-selected="false" href="/probes/">calibration probes</a>
+    <a class="tab-btn" role="tab" data-tab="subsystems" aria-selected="false" href="/subsystems/">subsystems</a>
+    <a class="tab-btn" role="tab" data-tab="canon" aria-selected="false" href="/canon/">canon</a>
+    <a class="tab-btn active" role="tab" data-tab="positioning" aria-selected="true" href="/positioning/">positioning</a>
+    <a class="tab-btn" role="tab" data-tab="spec" aria-selected="false" href="/spec/">system spec</a>
+  </nav>
+
+  <section class="tab-panel" id="tab-positioning" role="tabpanel">
+    <p class="sub">high-leverage professional personas, drawn from supported claims only.</p>
+<details class="acc" open><summary>systems / solutions architect</summary>
+<div class="acc-body">
+<ul><li>decomposes chaotic, undocumented requirements into resilient event flows and invariant contracts.</li><li>audits distributed architectures for race conditions, data decay, and structural failure modes.</li><li>enforces strict domain boundaries; rejects silent fallback assumptions.</li></ul>
+</div></details>
+<details class="acc" open><summary>technical pm / engineering strategist</summary>
+<div class="acc-body">
+<ul><li>bridges deep engineering realities with executive mental models via isomorphic translation (&quot;eli5&quot;).</li><li>resolves cross-functional polarization through socratic alignment and rigorous steel-manning.</li><li>optimizes for the 80/20 pareto frontier across multidisciplinary product frontiers.</li></ul>
+</div></details>
+<details class="acc" open><summary>epistemic kernel / human-ai co-architect</summary>
+<div class="acc-body">
+<ul><li>leverages ai as an execution prosthesis to bypass syntax friction and manual typing bottlenecks.</li><li>operates as the high-judgment selection kernel: evaluating system coherence and taste.</li><li>develops novel organizational ontologies and living wiki architectures.</li></ul>
+</div></details>
+    </section>
+  <footer>built from oz's character assessment (the markus dossier). the dossier lives in oz's living wiki; this mirror is the runnable half of it.</footer>
+</main>
+<script src="/assets/shared/js/glyph-field.js" data-quiet-sel=".toprow, h1, h2, .head-shrapnel, p, .tabs, .tab-panel, #chat, .msg, #composer, .chips, .probe-group, details.acc, .spec-pre, footer"></script>
+<script src="/assets/shared/js/living-background.js"></script>
+<script src="/assets/shared/js/theme-toggle.js"></script>
+<script src="/assets/site.js"></script>
+
+</body>
+</html>
