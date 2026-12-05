@@ -40,3 +40,9 @@ per-domain `vercel-dns-017.com` target from `vercel domains verify`).
 - streaming was dropped: the gradio app streamed tokens; this port does one
   request and one response per message.
 - probes run cold (no chat history), matching the gradio app's run_probe.
+
+---
+
+## license
+
+wtfpl v2 — see `LICENSE`.
