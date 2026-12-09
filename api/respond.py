@@ -16,7 +16,9 @@ or a single data: {"error": "..."} event.
   verbatim copy as fallback so the mirror still works if the file is not
   bundled with the function.
 - models tried in order: $GEMINI_MODEL or gemini-4-hydrogen, then
-  gemini-3.5-flash-lite. per model: streaming first, non-streaming fallback
+  $GEMINI_FALLBACK_MODEL if set (no default — the old flash-lite
+  fallback is a retired model family and no longer resolves).
+  per model: streaming first, non-streaming fallback
   if the stream fails before the first chunk.
 - generation config: temperature 0.75, topP 0.95, maxOutputTokens 8192.
 - history is a sliding window of the last 10 items, same as the cli.
@@ -53,11 +55,15 @@ def _load_system_spec():
 
 SYSTEM_SPEC = _load_system_spec()
 
+# fallback model: GEMINI_FALLBACK_MODEL env, no default. the old literal
+# fallback (gemini-3.5-flash-lite) is a retired model family and no longer
+# resolves, so leaving it in just added a guaranteed-failed attempt.
+# set the var to a live model name to restore the fallback.
 MODEL_LIST = [
     os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen"),
-    "gemini-3.5-flash-lite",
+    os.environ.get("GEMINI_FALLBACK_MODEL", ""),
 ]
-MODEL_LIST = list(dict.fromkeys(MODEL_LIST))
+MODEL_LIST = list(dict.fromkeys(m for m in MODEL_LIST if m))
 
 GENERATION_CONFIG = {
     "temperature": 0.75,

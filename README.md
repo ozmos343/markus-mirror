@@ -21,12 +21,21 @@ html/css/js with no build step.
   the chat answers "the mirror is offline". set it in the vercel dashboard
   (project settings → environment variables) and redeploy.
 - `GEMINI_MODEL` (optional) — defaults to `gemini-4-hydrogen`; falls back
-  to `gemini-3.5-flash-lite` on failure either way.
+  to `GEMINI_FALLBACK_MODEL` if that is set.
+- `GEMINI_FALLBACK_MODEL` (optional, no default) — second model tried
+  when the first fails. the old literal fallback
+  (`gemini-3.5-flash-lite`) was removed dec 8, 2026: flash-lite is a
+  retired model family and no longer resolves, so it only added a
+  guaranteed-failed attempt. set this to a live model name to restore
+  the fallback.
 
 ## deploy
 from this directory:
 
-    vercel deploy --prod --yes --scope ozmos
+    vercel deploy --prod --yes --scope ${VERCEL_SCOPE:-ozmos}
+
+`VERCEL_SCOPE` — the vercel scope in the deploy line above
+(default `ozmos`).
 
 then point `markus.casuconsulto.click` at the project (porkbun CNAME to the
 per-domain `vercel-dns-017.com` target from `vercel domains verify`).
