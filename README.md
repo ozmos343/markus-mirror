@@ -20,14 +20,14 @@ html/css/js with no build step.
 - `GEMINI_API_KEY` (production, required) — the gemini api key. without it
   the chat answers "the mirror is offline". set it in the vercel dashboard
   (project settings → environment variables) and redeploy.
-- `GEMINI_MODEL` (optional) — defaults to `gemini-4-hydrogen`; falls back
-  to `GEMINI_FALLBACK_MODEL` if that is set.
-- `GEMINI_FALLBACK_MODEL` (optional, no default) — second model tried
-  when the first fails. the old literal fallback
-  (`gemini-3.5-flash-lite`) was removed dec 8, 2026: flash-lite is a
-  retired model family and no longer resolves, so it only added a
-  guaranteed-failed attempt. set this to a live model name to restore
-  the fallback.
+- `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` (optional) — explicit model
+  pins, tried first in that order. no model name is hardcoded: without
+  pins, the model is negotiated from the provider's current list
+  (capability floor + smallest sufficient advertised context, ranked
+  fallbacks if a listed model 404s). gemini's list endpoint advertises
+  no pricing, so that ordering is a deterministic cheapest-tier proxy,
+  not a price guarantee — pin a model here if a specific tier's cost or
+  quality matters.
 
 ## deploy
 from this directory:

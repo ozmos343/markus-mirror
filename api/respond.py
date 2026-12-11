@@ -15,10 +15,11 @@ or a single data: {"error": "..."} event.
   file (api/MARKUS_SYSTEM_SPEC.md) or the project root, with an embedded
   verbatim copy as fallback so the mirror still works if the file is not
   bundled with the function.
-- models tried in order: $GEMINI_MODEL or gemini-4-hydrogen, then
-  $GEMINI_FALLBACK_MODEL if set (no default — the old flash-lite
-  fallback is a retired model family and no longer resolves).
-  per model: streaming first, non-streaming fallback
+- models are negotiated, never hardcoded: $GEMINI_MODEL /
+  $GEMINI_FALLBACK_MODEL pin explicitly if set; otherwise the provider's
+  current model list is queried and ranked (capability floor + smallest
+  sufficient context — gemini advertises no pricing, see the negotiation
+  block below). per model: streaming first, non-streaming fallback
   if the stream fails before the first chunk.
 - generation config: temperature 0.75, topP 0.95, maxOutputTokens 8192.
 - history is a sliding window of the last 10 items, same as the cli.
@@ -31,6 +32,7 @@ or a single data: {"error": "..."} event.
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler
@@ -55,15 +57,138 @@ def _load_system_spec():
 
 SYSTEM_SPEC = _load_system_spec()
 
-# fallback model: GEMINI_FALLBACK_MODEL env, no default. the old literal
-# fallback (gemini-3.5-flash-lite) is a retired model family and no longer
-# resolves, so leaving it in just added a guaranteed-failed attempt.
-# set the var to a live model name to restore the fallback.
-MODEL_LIST = [
-    os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen"),
-    os.environ.get("GEMINI_FALLBACK_MODEL", ""),
-]
-MODEL_LIST = list(dict.fromkeys(m for m in MODEL_LIST if m))
+# ---------------------------------------------------------------------------
+# model negotiation (no hardcoded model names)
+#
+# standing rule: never pin a model name in code. ask the provider what
+# exists (GET /v1beta/models), filter to models that can actually do this
+# job, and pick deterministically. an env var may pin a model explicitly;
+# that is the operator's choice, not a code default.
+#
+# pricing limitation, stated plainly: gemini's models-list endpoint does
+# NOT advertise pricing, and no provider-advertised pricing source exists
+# to consult at runtime. so "cheapest" cannot be read off the wire. the
+# deterministic proxy used here is capability floor + smallest sufficient
+# advertised inputTokenLimit (then model id, for stability). that is a
+# proxy, not a price guarantee: if a specific tier's cost or quality
+# matters, pin it via the env var.
+#
+# filters are capability filters, not model pins:
+# - name must be in the gemini family (call sites use gemini-specific
+#   features: system_instruction, inline audio, json schema) — this also
+#   drops agent/music/other-family entries from the list.
+# - supportedGenerationMethods must contain generateContent. note:
+#   streamGenerateContent is not advertised by the list endpoint at all
+#   (verified against the live list, dec 11 2026), so streaming callers
+#   cannot filter on it; they keep their non-streaming fallback instead.
+# - non-chat modalities are excluded by name markers (image/tts/etc.):
+#   those models advertise generateContent but cannot hold a chat.
+# - "-latest" aliases are excluded: they are moving duplicates of pinned
+#   entries, and a negotiated pick should name what actually ran.
+# - advertised input/output token limits must clear the call site's floor.
+#
+# a listed model is not always callable (retired-for-new-users models can
+# stay listed and 404 on generateContent), so negotiation returns a ranked
+# list and callers fall through it on failure rather than trusting [0].
+_NON_CHAT_MARKERS = (
+    "embedding", "embed", "image", "imagen", "nano-banana", "veo",
+    "tts", "speech", "transcribe", "lyria", "robotics", "computer-use",
+    "deep-research", "antigravity", "aqa", "omni",
+)
+
+
+def rank_gemini_models(models, min_input_tokens=0, min_output_tokens=0):
+    """Rank advertised models for a chat/generateContent job, best first.
+
+    ``models`` is the ``models`` array from GET /v1beta/models. Returns
+    model ids (no ``models/`` prefix) that clear the capability floor,
+    ordered by smallest sufficient inputTokenLimit, then model id.
+    See the pricing-limitation note above: this ordering is the
+    deterministic cheapest-tier proxy, not an advertised price.
+    """
+    ranked = []
+    for entry in models or []:
+        name = entry.get("name") or ""
+        model_id = name[len("models/"):] if name.startswith("models/") else name
+        if not model_id.startswith("gemini-"):
+            continue
+        if model_id.endswith("-latest"):
+            continue
+        if any(marker in model_id for marker in _NON_CHAT_MARKERS):
+            continue
+        methods = entry.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        input_limit = entry.get("inputTokenLimit") or 0
+        output_limit = entry.get("outputTokenLimit") or 0
+        if input_limit < min_input_tokens or output_limit < min_output_tokens:
+            continue
+        ranked.append((input_limit, model_id))
+    ranked.sort()
+    return [model_id for _, model_id in ranked]
+
+
+def fetch_gemini_models(api_key, timeout=15):
+    """Fetch the provider's current model list (paginated). Raises on failure."""
+    models = []
+    page_token = ""
+    while True:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models"
+            f"?pageSize=1000&key={api_key}"
+        )
+        if page_token:
+            url += f"&pageToken={page_token}"
+        req = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        models.extend(data.get("models") or [])
+        page_token = data.get("nextPageToken") or ""
+        if not page_token:
+            return models
+
+
+_MODEL_CACHE = {"models": None, "fetched_at": 0.0}
+_MODEL_CACHE_TTL = 3600  # seconds; long-lived processes re-negotiate hourly
+
+
+def negotiated_models(api_key, pins=(), min_input_tokens=0,
+                      min_output_tokens=0, limit=4):
+    """Ordered models to try: explicit env pins first, then negotiated.
+
+    Pins are operator choices and always win. Without pins, the ranked
+    negotiated list is used (cached for an hour in long-lived processes).
+    Raises if negotiation fails and no pin exists — failing clearly beats
+    silently falling back to a hardcoded name that may be retired.
+    """
+    ordered = [p for p in pins if p]
+    try:
+        now = time.time()
+        if (_MODEL_CACHE["models"] is None
+                or now - _MODEL_CACHE["fetched_at"] > _MODEL_CACHE_TTL):
+            _MODEL_CACHE["models"] = fetch_gemini_models(api_key)
+            _MODEL_CACHE["fetched_at"] = now
+        for model_id in rank_gemini_models(
+                _MODEL_CACHE["models"], min_input_tokens, min_output_tokens):
+            if model_id not in ordered:
+                ordered.append(model_id)
+            if len(ordered) >= max(limit, len([p for p in pins if p])):
+                break
+    except Exception:
+        if not ordered:
+            raise
+    if not ordered:
+        raise RuntimeError(
+            "model negotiation found no advertised gemini chat model "
+            f"clearing the floor (input>={min_input_tokens}, "
+            f"output>={min_output_tokens}); pin one via env to override")
+    return ordered
+
+
+# capability floor for the mirror: the system spec plus a 10-item history
+# window needs real context, and replies run to the 8192-token cap below.
+MIN_INPUT_TOKENS = 131072
+MIN_OUTPUT_TOKENS = 8192
 
 GENERATION_CONFIG = {
     "temperature": 0.75,
@@ -183,8 +308,18 @@ def query_mirror_stream(history, prompt):
         return
     history = list(history or [])[-MAX_HISTORY_ITEMS:]
     payload = _build_payload(history, prompt)
+    try:
+        model_list = negotiated_models(
+            api_key,
+            pins=(os.environ.get("GEMINI_MODEL", ""),
+                  os.environ.get("GEMINI_FALLBACK_MODEL", "")),
+            min_input_tokens=MIN_INPUT_TOKENS,
+            min_output_tokens=MIN_OUTPUT_TOKENS)
+    except Exception as e:
+        yield ("error", f"model negotiation failed: {e}")
+        return
     last_err = None
-    for model in MODEL_LIST:
+    for model in model_list:
         try:
             for chunk in _streaming_call(api_key, payload, model):
                 yield ("delta", chunk)
